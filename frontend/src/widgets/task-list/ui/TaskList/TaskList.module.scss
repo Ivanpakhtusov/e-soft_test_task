@@ -1,0 +1,55 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.groupTitle {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.row {
+  cursor: pointer;
+}
+
+.taskTitle {
+  font-weight: 500;
+
+  &.red {
+    color: #cf1322;
+  }
+
+  &.green {
+    color: #389e0d;
+  }
+
+  &.gray {
+    color: #595959;
+  }
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card {
+  cursor: pointer;
+}
+
+.meta {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.details {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #8c8c8c;
+}
