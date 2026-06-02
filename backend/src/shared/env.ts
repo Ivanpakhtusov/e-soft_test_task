@@ -18,9 +18,15 @@ const cookieSecure =
   process.env.COOKIE_SECURE === 'true' ||
   (process.env.COOKIE_SECURE !== 'false' && isProduction);
 
-const cookieSameSite =
-  (process.env.COOKIE_SAME_SITE as 'lax' | 'strict' | 'none' | undefined) ??
-  (cookieSecure && !corsOrigin.includes('localhost') ? 'none' : 'lax');
+const cookieSameSiteEnv = process.env.COOKIE_SAME_SITE;
+const cookieSameSite: 'lax' | 'strict' | 'none' =
+  cookieSameSiteEnv === 'lax' ||
+  cookieSameSiteEnv === 'strict' ||
+  cookieSameSiteEnv === 'none'
+    ? cookieSameSiteEnv
+    : cookieSecure && !corsOrigin.includes('localhost')
+      ? 'none'
+      : 'lax';
 
 export const env = {
   port: Number(process.env.PORT ?? 3001),

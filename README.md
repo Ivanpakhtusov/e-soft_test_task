@@ -172,6 +172,24 @@ VITE_API_URL=https://your-api.onrender.com
 
 Подробнее: [ARCHITECTURE.md](./ARCHITECTURE.md), конфиг Vercel: [`frontend/vercel.json`](./frontend/vercel.json).
 
+## Code review (исправлено)
+
+Проведён полный аудит кодовой базы. Основные исправления:
+
+| Категория | Было | Стало |
+|-----------|------|--------|
+| **ТЗ / доступ** | Видимость задач по `creatorId` | Только по `assigneeId` (свои + подчинённые) |
+| **Критический баг** | PATCH отправлял все поля → 403 у подчинённого | Отправляются только разрешённые поля |
+| **Auth** | Logout требовал валидный JWT | Logout очищает cookie без токена |
+| **Безопасность** | Timing oracle на login, нет rate limit | Dummy bcrypt + лимит 20 попыток / 15 мин |
+| **Безопасность** | JWT payload без валидации | Zod-проверка `userId` + `login` |
+| **UX** | Ошибка + пустой список одновременно | Empty скрыт при `isError` |
+| **UX** | Имя пользователя скрыто на mobile | Truncate, видно на всех ширинах |
+| **UX** | Нет удаления задач | Кнопка «Удалить» при `canDelete` |
+| **Perf** | N+1 запросов иерархии | Один запрос users + BFS в памяти |
+
+Подробный чеклист деплоя: [DEPLOY.md](./DEPLOY.md).
+
 ## Скрипты качества
 
 ```bash
@@ -181,3 +199,11 @@ cd backend && npm run lint && npm run format
 # frontend
 cd frontend && npm run lint && npm run format
 ```
+
+## Что можно улучшить дальше
+
+- Prisma migrations вместо `db push` в production
+- CSRF-токены для cookie-based SPA
+- Пагинация и серверные фильтры для `/api/tasks`
+- E2E-тесты (Playwright) на сценарии прав доступа
+- Code-splitting Ant Design для уменьшения bundle

@@ -1,4 +1,4 @@
-import type { Prisma, Task } from '@prisma/client';
+import type { Prisma, Task, User } from '@prisma/client';
 import { prisma } from '../../prisma/client.js';
 import {
   canAssignTo,
@@ -6,12 +6,8 @@ import {
   canEditTask,
   canViewTask,
   getEditableFields,
-  getSubordinateIds,
 } from '../../shared/access/task-access.js';
-import {
-  fetchDirectSubordinates,
-  isManagerOfUser,
-} from '../../shared/access/user-hierarchy.js';
+import { getSubordinateIds, isManagerOfUser } from '../../shared/access/user-hierarchy.js';
 import { ForbiddenError, NotFoundError } from '../../shared/errors.js';
 import { toSafeUser } from '../../shared/user.mapper.js';
 import type { EditableTaskFields, TaskWithRelations } from '../../shared/types.js';
@@ -23,9 +19,9 @@ const userInclude = {
   assignee: true,
 } satisfies Prisma.TaskInclude;
 
-function mapTask(
-  task: Task & { creator: import('@prisma/client').User; assignee: import('@prisma/client').User },
-): TaskWithRelations {
+type TaskWithUsers = Task & { creator: User; assignee: User };
+
+function mapTask(task: TaskWithUsers): TaskWithRelations {
   const { creator, assignee, ...rest } = task;
   return {
     ...rest,
@@ -34,28 +30,27 @@ function mapTask(
   };
 }
 
-async function getSubordinateIdsFor(userId: string): Promise<string[]> {
-  return getSubordinateIds(userId, fetchDirectSubordinates);
-}
+type TaskAccessMeta = {
+  subordinateIds: string[];
+  editable: EditableTaskFields;
+  canDelete: boolean;
+};
 
-async function buildAccessContext(userId: string, task: Task) {
-  const subordinateIds = await getSubordinateIdsFor(userId);
+async function buildAccessMeta(userId: string, task: Task): Promise<TaskAccessMeta> {
+  const subordinateIds = await getSubordinateIds(userId);
   const creatorIsUsersManager = await isManagerOfUser(task.creatorId, userId);
   const editable = getEditableFields(task, userId, subordinateIds, creatorIsUsersManager);
-  return { subordinateIds, editable, creatorIsUsersManager };
+  const canDelete = canDeleteTask(task, userId, subordinateIds);
+
+  return { subordinateIds, editable, canDelete };
 }
 
 export async function listTasks(userId: string): Promise<TaskWithRelations[]> {
-  const subordinateIds = await getSubordinateIdsFor(userId);
+  const subordinateIds = await getSubordinateIds(userId);
 
   const tasks = await prisma.task.findMany({
     where: {
-      OR: [
-        { assigneeId: userId },
-        { creatorId: userId },
-        { assigneeId: { in: subordinateIds } },
-        { creatorId: { in: subordinateIds } },
-      ],
+      OR: [{ assigneeId: userId }, { assigneeId: { in: subordinateIds } }],
     },
     include: userInclude,
     orderBy: { updatedAt: 'desc' },
@@ -67,7 +62,7 @@ export async function listTasks(userId: string): Promise<TaskWithRelations[]> {
 export async function getTaskById(
   userId: string,
   taskId: string,
-): Promise<TaskWithRelations & { editable: EditableTaskFields }> {
+): Promise<TaskWithRelations & { editable: EditableTaskFields; canDelete: boolean }> {
   const task = await prisma.task.findUnique({
     where: { id: taskId },
     include: userInclude,
@@ -77,20 +72,20 @@ export async function getTaskById(
     throw new NotFoundError('Задача не найдена');
   }
 
-  const { subordinateIds, editable } = await buildAccessContext(userId, task);
+  const { subordinateIds, editable, canDelete } = await buildAccessMeta(userId, task);
 
   if (!canViewTask(task, userId, subordinateIds)) {
     throw new ForbiddenError('Нет доступа к этой задаче');
   }
 
-  return { ...mapTask(task), editable };
+  return { ...mapTask(task), editable, canDelete };
 }
 
 export async function createTask(
   userId: string,
   data: z.infer<typeof createTaskSchema>,
 ): Promise<TaskWithRelations> {
-  const subordinateIds = await getSubordinateIdsFor(userId);
+  const subordinateIds = await getSubordinateIds(userId);
 
   if (!canAssignTo(data.assigneeId, userId, subordinateIds)) {
     throw new ForbiddenError('Нельзя назначить задачу на пользователя вне вашей иерархии');
@@ -116,13 +111,13 @@ export async function updateTask(
   userId: string,
   taskId: string,
   data: z.infer<typeof updateTaskSchema>,
-): Promise<TaskWithRelations & { editable: EditableTaskFields }> {
+): Promise<TaskWithRelations & { editable: EditableTaskFields; canDelete: boolean }> {
   const task = await prisma.task.findUnique({ where: { id: taskId } });
   if (!task) {
     throw new NotFoundError('Задача не найдена');
   }
 
-  const { subordinateIds, editable } = await buildAccessContext(userId, task);
+  const { subordinateIds, editable } = await buildAccessMeta(userId, task);
 
   if (!canViewTask(task, userId, subordinateIds)) {
     throw new ForbiddenError('Нет доступа к этой задаче');
@@ -142,8 +137,8 @@ export async function updateTask(
     include: userInclude,
   });
 
-  const refreshed = await buildAccessContext(userId, updated);
-  return { ...mapTask(updated), editable: refreshed.editable };
+  const meta = await buildAccessMeta(userId, updated);
+  return { ...mapTask(updated), editable: meta.editable, canDelete: meta.canDelete };
 }
 
 export async function deleteTask(userId: string, taskId: string): Promise<void> {
@@ -152,7 +147,7 @@ export async function deleteTask(userId: string, taskId: string): Promise<void> 
     throw new NotFoundError('Задача не найдена');
   }
 
-  const subordinateIds = await getSubordinateIdsFor(userId);
+  const subordinateIds = await getSubordinateIds(userId);
 
   if (!canDeleteTask(task, userId, subordinateIds)) {
     throw new ForbiddenError('Недостаточно прав для удаления задачи');

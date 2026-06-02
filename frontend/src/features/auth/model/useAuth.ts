@@ -45,6 +45,13 @@ export function useAuth() {
         ? 'Не удалось войти'
         : null;
 
+  const sessionError =
+    meQuery.error instanceof ApiClientError && meQuery.error.status !== 401
+      ? meQuery.error.message
+      : meQuery.error
+        ? 'Не удалось проверить сессию'
+        : null;
+
   return {
     user: meQuery.data?.user ?? null,
     isLoading: meQuery.isLoading,
@@ -54,6 +61,7 @@ export function useAuth() {
     isLoggingOut: logoutMutation.isPending,
     isLoggingIn: loginMutation.isPending,
     loginError,
+    sessionError,
     refetch: meQuery.refetch,
   };
 }

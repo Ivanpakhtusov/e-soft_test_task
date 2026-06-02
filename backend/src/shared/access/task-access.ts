@@ -1,38 +1,12 @@
 import type { Task } from '@prisma/client';
 import type { EditableTaskFields } from '../types.js';
 
-export async function getSubordinateIds(
-  userId: string,
-  fetchDirectSubordinates: (managerId: string) => Promise<{ id: string }[]>,
-): Promise<string[]> {
-  const result: string[] = [];
-  const queue = [userId];
-
-  while (queue.length > 0) {
-    const managerId = queue.shift();
-    if (!managerId) break;
-
-    const subs = await fetchDirectSubordinates(managerId);
-    for (const sub of subs) {
-      result.push(sub.id);
-      queue.push(sub.id);
-    }
-  }
-
-  return result;
-}
-
 export function canViewTask(
-  task: Pick<Task, 'assigneeId' | 'creatorId'>,
+  task: Pick<Task, 'assigneeId'>,
   userId: string,
   subordinateIds: string[],
 ): boolean {
-  if (task.assigneeId === userId || task.creatorId === userId) {
-    return true;
-  }
-  return (
-    subordinateIds.includes(task.assigneeId) || subordinateIds.includes(task.creatorId)
-  );
+  return task.assigneeId === userId || subordinateIds.includes(task.assigneeId);
 }
 
 export function canAssignTo(
@@ -85,15 +59,19 @@ export function getEditableFields(
   };
 }
 
+export function hasAnyEditableField(editable: EditableTaskFields): boolean {
+  return Object.values(editable).some(Boolean);
+}
+
 export function canEditTask(
   editable: EditableTaskFields,
   patch: Partial<Record<keyof EditableTaskFields, unknown>>,
 ): boolean {
   const keys = Object.keys(patch) as (keyof EditableTaskFields)[];
-  return keys.every((key) => {
-    if (patch[key] === undefined) return true;
-    return editable[key];
-  });
+  if (keys.length === 0) {
+    return false;
+  }
+  return keys.every((key) => editable[key]);
 }
 
 export function canDeleteTask(

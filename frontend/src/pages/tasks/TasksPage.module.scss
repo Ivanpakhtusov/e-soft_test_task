@@ -29,7 +29,11 @@
   margin-bottom: 16px;
 }
 
-@media (max-width: 576px) {
+.groupSwitch {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
   .content {
     padding: 12px;
   }

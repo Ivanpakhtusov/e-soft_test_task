@@ -1,7 +1,6 @@
 import { prisma } from '../../prisma/client.js';
 import { NotFoundError } from '../../shared/errors.js';
-import { fetchDirectSubordinates } from '../../shared/access/user-hierarchy.js';
-import { getSubordinateIds } from '../../shared/access/task-access.js';
+import { getSubordinateIds } from '../../shared/access/user-hierarchy.js';
 import { toSafeUser, formatUserName } from '../../shared/user.mapper.js';
 import type { SafeUser } from '../../shared/types.js';
 
@@ -16,7 +15,7 @@ export async function getMe(userId: string): Promise<SafeUser> {
 }
 
 export async function getSubordinates(userId: string): Promise<SubordinateOption[]> {
-  const subordinateIds = await getSubordinateIds(userId, fetchDirectSubordinates);
+  const subordinateIds = await getSubordinateIds(userId);
 
   const users = await prisma.user.findMany({
     where: { id: { in: [userId, ...subordinateIds] } },
@@ -27,8 +26,4 @@ export async function getSubordinates(userId: string): Promise<SubordinateOption
     ...toSafeUser(u),
     fullName: formatUserName(u),
   }));
-}
-
-export async function getAssigneeOptions(userId: string): Promise<SubordinateOption[]> {
-  return getSubordinates(userId);
 }

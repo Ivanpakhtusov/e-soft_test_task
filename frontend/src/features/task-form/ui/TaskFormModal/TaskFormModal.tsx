@@ -1,21 +1,26 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { DatePicker, Form, Input, Modal, Select } from 'antd';
+import { Button, DatePicker, Form, Input, Modal, Select } from 'antd';
 import dayjs from 'dayjs';
 import { taskFormSchema, type TaskFormSchema } from '../../model/task-form.schema';
 import type { EditableTaskFields, Task, UserOption } from '@/shared/types/api';
 import { priorityLabels, statusLabels } from '@/shared/lib/task-display';
+import { hasEditableFields } from '@/shared/lib/task-patch';
 import { TASK_PRIORITIES, TASK_STATUSES } from '@/shared/types/enums';
 
 type Props = {
   open: boolean;
   task: Task | null;
   editable: EditableTaskFields | null;
+  canDelete: boolean;
   assigneeOptions: UserOption[];
+  assigneesLoading: boolean;
   onClose: () => void;
   onSubmit: (values: TaskFormSchema) => Promise<void>;
+  onDelete?: () => Promise<void>;
   isSubmitting: boolean;
+  isDeleting: boolean;
 };
 
 const defaultEditable: EditableTaskFields = {
@@ -31,13 +36,24 @@ export function TaskFormModal({
   open,
   task,
   editable,
+  canDelete,
   assigneeOptions,
+  assigneesLoading,
   onClose,
   onSubmit,
+  onDelete,
   isSubmitting,
+  isDeleting,
 }: Props) {
   const fields = editable ?? defaultEditable;
   const isEdit = !!task;
+  const canSave = hasEditableFields(isEdit ? editable : defaultEditable);
+  const isReadOnly = isEdit && !canSave;
+
+  const defaultAssigneeId = useMemo(
+    () => assigneeOptions[0]?.id ?? '',
+    [assigneeOptions],
+  );
 
   const { control, handleSubmit, reset } = useForm<TaskFormSchema>({
     resolver: zodResolver(taskFormSchema),
@@ -63,29 +79,53 @@ export function TaskFormModal({
         status: task.status,
         assigneeId: task.assigneeId,
       });
-    } else {
+    } else if (!assigneesLoading && defaultAssigneeId) {
       reset({
         title: '',
         description: '',
         dueDate: dayjs().format('YYYY-MM-DD'),
         priority: 'MEDIUM',
         status: 'TODO',
-        assigneeId: assigneeOptions[0]?.id ?? '',
+        assigneeId: defaultAssigneeId,
       });
     }
-  }, [open, task, assigneeOptions, reset]);
+  }, [open, task, assigneesLoading, defaultAssigneeId, reset]);
+
+  const title = isReadOnly
+    ? 'Просмотр задачи'
+    : isEdit
+      ? 'Редактирование задачи'
+      : 'Новая задача';
 
   return (
     <Modal
-      title={isEdit ? 'Редактирование задачи' : 'Новая задача'}
+      title={title}
       open={open}
       onCancel={onClose}
-      onOk={handleSubmit(onSubmit)}
+      onOk={canSave ? handleSubmit(onSubmit) : undefined}
       okText={isEdit ? 'Сохранить' : 'Создать'}
-      cancelText="Отмена"
+      okButtonProps={{ disabled: !canSave || assigneesLoading }}
+      cancelText="Закрыть"
       confirmLoading={isSubmitting}
       width={560}
       destroyOnClose
+      footer={(_, { CancelBtn, OkBtn }) => (
+        <>
+          {isEdit && canDelete && onDelete && (
+            <Button
+              danger
+              style={{ float: 'left' }}
+              loading={isDeleting}
+              disabled={isSubmitting}
+              onClick={() => void onDelete()}
+            >
+              Удалить
+            </Button>
+          )}
+          <CancelBtn />
+          {canSave && <OkBtn />}
+        </>
+      )}
     >
       <Form layout="vertical">
         <Controller
@@ -190,7 +230,8 @@ export function TaskFormModal({
             >
               <Select
                 {...field}
-                disabled={!fields.assigneeId}
+                loading={assigneesLoading}
+                disabled={!fields.assigneeId || assigneesLoading}
                 options={assigneeOptions.map((u) => ({
                   value: u.id,
                   label: u.fullName,

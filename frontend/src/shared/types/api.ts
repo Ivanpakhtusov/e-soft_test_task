@@ -37,7 +37,10 @@ export type Task = {
   assignee: User;
 };
 
-export type TaskDetail = Task & { editable?: EditableTaskFields };
+export type TaskDetail = Task & {
+  editable?: EditableTaskFields;
+  canDelete?: boolean;
+};
 
 export type ApiError = {
   message: string;
@@ -47,13 +50,4 @@ export type ApiError = {
 export type LoginRequest = {
   login: string;
   password: string;
-};
-
-export type TaskFormValues = {
-  title: string;
-  description: string;
-  dueDate: string;
-  priority: TaskPriority;
-  status: TaskStatus;
-  assigneeId: string;
 };

@@ -33,7 +33,7 @@ function getDueDateGroup(dueDate: string): DueDateGroup {
 }
 
 const dueDateGroupTitles: Record<DueDateGroup, string> = {
-  today: 'Сегодня',
+  today: 'Сегодня и просроченные',
   week: 'На неделю',
   future: 'На будущее',
 };
@@ -41,25 +41,22 @@ const dueDateGroupTitles: Record<DueDateGroup, string> = {
 const dueDateGroupOrder: DueDateGroup[] = ['today', 'week', 'future'];
 
 export function groupTasks(tasks: Task[], mode: GroupMode): TaskGroup[] {
-  const sorted = sortByUpdatedDesc(tasks);
-
   if (mode === 'none') {
-    return [{ key: 'all', title: 'Все задачи', tasks: sorted }];
+    return [{ key: 'all', title: 'Все задачи', tasks: sortByUpdatedDesc(tasks) }];
   }
 
   if (mode === 'assignee') {
     const map = new Map<string, Task[]>();
-    for (const task of sorted) {
-      const key = task.assigneeId;
-      const list = map.get(key) ?? [];
+    for (const task of tasks) {
+      const list = map.get(task.assigneeId) ?? [];
       list.push(task);
-      map.set(key, list);
+      map.set(task.assigneeId, list);
     }
     return Array.from(map.entries())
-      .map(([key, groupTasks]) => ({
+      .map(([key, groupTasksList]) => ({
         key,
-        title: formatUserName(groupTasks[0].assignee),
-        tasks: sortByUpdatedDesc(groupTasks),
+        title: formatUserName(groupTasksList[0].assignee),
+        tasks: sortByUpdatedDesc(groupTasksList),
       }))
       .sort((a, b) => a.title.localeCompare(b.title, 'ru'));
   }
@@ -70,7 +67,7 @@ export function groupTasks(tasks: Task[], mode: GroupMode): TaskGroup[] {
     future: [],
   };
 
-  for (const task of sorted) {
+  for (const task of tasks) {
     groups[getDueDateGroup(task.dueDate)].push(task);
   }
 

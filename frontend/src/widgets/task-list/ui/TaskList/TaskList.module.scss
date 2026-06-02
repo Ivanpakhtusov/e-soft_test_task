@@ -41,6 +41,12 @@
   cursor: pointer;
 }
 
+.cardLoading {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+}
+
 .meta {
   display: flex;
   gap: 8px;
