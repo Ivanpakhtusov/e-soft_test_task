@@ -1,62 +1,39 @@
-# Архитектура Task Manager
+# Архитектура
 
-Корпоративное веб-приложение для управления задачами с иерархией пользователей (руководитель / подчинённые), JWT-авторизацией и проверкой прав на backend.
+Монорепо: `backend/` (Express + Prisma) и `frontend/` (React + Vite, FSD).
 
-## Структура репозитория
+## Backend
 
 ```
-e-soft_test_task/
-├── docker-compose.yml      # PostgreSQL
-├── ARCHITECTURE.md
-├── README.md
-├── backend/                # Express + Prisma + JWT
-└── frontend/               # React + Vite + TanStack Query + Ant Design
+src/
+├── server.ts, app.ts
+├── modules/     auth, users, tasks
+├── middleware/  JWT, errors, rate limit
+├── shared/access/   права на задачи
+└── prisma/
 ```
 
-## Backend (`backend/`)
+Запрос: `auth` → `controller` → `service` → Prisma. Валидация — Zod.
 
-| Слой | Назначение |
-|------|------------|
-| `src/server.ts` | Точка входа, HTTP-сервер |
-| `src/app.ts` | Express app, middleware, роуты |
-| `src/modules/auth` | login / me / logout |
-| `src/modules/users` | профиль, подчинённые |
-| `src/modules/tasks` | CRUD задач |
-| `src/middleware` | JWT, error handler |
-| `src/shared/access` | Бизнес-правила видимости и редактирования |
-| `prisma/` | Schema, migrations, seed |
+**Auth:** JWT в httpOnly cookie и в теле login (`token`); клиент хранит token в `sessionStorage` и шлёт `Bearer` для cross-origin (Vercel ↔ Render).
 
-**Поток запроса:** `middleware (auth)` → `controller` → `service` → `Prisma` → ответ с Zod-валидацией на входе.
+## Frontend
 
-**Авторизация:** JWT в httpOnly cookie `access_token`, refresh через повторный login; `GET /api/auth/me` для восстановления сессии после reload.
+```
+src/
+├── app/         router, providers
+├── pages/       login, tasks
+├── features/    auth, task-form
+├── entities/    task, user API
+├── widgets/     header, task list
+└── shared/      api, lib (grouping, colors)
+```
 
-## Frontend (`frontend/src/`)
+Состояние сервера — TanStack Query; формы — React Hook Form + Zod.
 
-Feature-Sliced Design (упрощённый):
+## Данные
 
-| Слой | Примеры |
-|------|---------|
-| `app/` | Router, providers, store |
-| `pages/` | LoginPage, TasksPage |
-| `widgets/` | AppHeader, TaskList |
-| `features/` | auth (login/logout), task-form, task-filters |
-| `entities/` | user, task — типы и API-хуки |
-| `shared/` | api client, UI kit, lib (dates, grouping) |
+- **User** — `managerId` (иерархия).
+- **Task** — creator, assignee, priority, status, dueDate.
 
-**Состояние:** TanStack Query для server state; React Hook Form + Zod для форм.
-
-## Модель данных
-
-- **User:** иерархия через `managerId` (руководитель → подчинённые).
-- **Task:** creator, assignee, priority, status, dueDate.
-
-## Бизнес-правила (кратко)
-
-1. Видимость задач: только по `assigneeId` — свои задачи; руководитель видит задачи, где ответственный — подчинённый (вся ветка вниз).
-2. Назначение: только себя или подчинённых (рекурсивно по дереву).
-3. Редактирование: создатель — все поля; руководитель подчинённого — все поля; подчинённый на задаче от руководителя — только `status`.
-4. Все проверки дублируются на backend в `shared/access/`.
-
-## API
-
-См. README — REST под префиксом `/api`.
+Правила доступа — `backend/src/shared/access/`, дублируются в UI через поле `editable` с API.
