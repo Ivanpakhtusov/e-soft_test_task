@@ -12,7 +12,7 @@ export async function login(req: Request, res: Response, next: NextFunction): Pr
     const body = loginSchema.parse(req.body);
     const { user, token } = await authService.login(body.login, body.password);
     res.cookie(ACCESS_TOKEN_COOKIE, token, getAccessTokenCookieOptions());
-    res.json({ user });
+    res.json({ user, token });
   } catch (err) {
     next(err);
   }

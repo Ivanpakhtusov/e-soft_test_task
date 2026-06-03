@@ -22,22 +22,24 @@ COOKIE_SAME_SITE=none
 
 `NODE_ENV=production` включает cookie: `Secure` + `SameSite=None` автоматически.
 
-## Vercel env (рекомендуется)
+## Vercel env
+
+**Вариант A (рекомендуется):** proxy + Bearer
 
 ```env
-# Пусто — запросы идут на тот же домен, /api проксируется на Render (vercel.json)
+# Удалите VITE_API_URL или оставьте пустым
 VITE_API_URL=
 ```
 
-Обновите URL backend в `frontend/vercel.json` → `rewrites` → `destination`, если ваш Render URL другой.
+`vercel.json` проксирует `/api` на Render. JWT также сохраняется в `sessionStorage` и отправляется как `Authorization: Bearer`.
 
-### Альтернатива: прямой cross-origin
+**Вариант B:** прямой URL backend
 
 ```env
-VITE_API_URL=https://<your-api>.onrender.com
+VITE_API_URL=https://e-soft-test-task.onrender.com
 ```
 
-Требует `SameSite=None` + `Secure` на Render и совпадение `FRONTEND_URL`. В Chrome third-party cookies могут блокироваться — предпочтителен proxy-вариант выше.
+Cookie cross-origin может не работать в Chrome — **Bearer token из sessionStorage** обеспечивает сессию после F5.
 
 ## Проверка
 
