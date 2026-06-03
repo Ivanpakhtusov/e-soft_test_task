@@ -1,5 +1,4 @@
 # Render Blueprint: https://render.com/docs/blueprint-spec
-# После push в GitHub: Dashboard → New → Blueprint → выбрать репозиторий.
 
 databases:
   - name: taskmanager-db
@@ -30,4 +29,4 @@ services:
       - key: COOKIE_SECURE
         value: 'true'
       - key: COOKIE_SAME_SITE
-        value: none
+        value: 'none'

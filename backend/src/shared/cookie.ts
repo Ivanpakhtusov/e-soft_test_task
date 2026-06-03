@@ -13,3 +13,9 @@ export function getAccessTokenCookieOptions(): CookieOptions {
     path: '/',
   };
 }
+
+/** Для clearCookie нужны те же secure/sameSite/path, без maxAge. */
+export function getClearAccessTokenCookieOptions(): CookieOptions {
+  const { httpOnly, secure, sameSite, path } = getAccessTokenCookieOptions();
+  return { httpOnly, secure, sameSite, path };
+}

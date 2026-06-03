@@ -17,15 +17,32 @@ export function createApp() {
 
   app.use(
     cors({
-      origin: env.corsOrigin,
+      origin: (origin, callback) => {
+        // Postman / same-origin proxy — без Origin
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        if (origin === env.corsOrigin) {
+          callback(null, env.corsOrigin);
+          return;
+        }
+        callback(new Error(`CORS: origin ${origin} not allowed`));
+      },
       credentials: true,
+      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
     }),
   );
   app.use(express.json());
   app.use(cookieParser());
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok' });
+    res.json({
+      status: 'ok',
+      corsOrigin: env.corsOrigin,
+      cookie: { secure: env.cookieSecure, sameSite: env.cookieSameSite },
+    });
   });
 
   app.use('/api/auth', authRouter);

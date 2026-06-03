@@ -1,7 +1,11 @@
 import type { Request, Response, NextFunction } from 'express';
 import { loginSchema } from './auth.schemas.js';
 import * as authService from './auth.service.js';
-import { ACCESS_TOKEN_COOKIE, getAccessTokenCookieOptions } from '../../shared/cookie.js';
+import {
+  ACCESS_TOKEN_COOKIE,
+  getAccessTokenCookieOptions,
+  getClearAccessTokenCookieOptions,
+} from '../../shared/cookie.js';
 
 export async function login(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
@@ -28,6 +32,6 @@ export async function me(req: Request, res: Response, next: NextFunction): Promi
 }
 
 export async function logout(_req: Request, res: Response): Promise<void> {
-  res.clearCookie(ACCESS_TOKEN_COOKIE, getAccessTokenCookieOptions());
+  res.clearCookie(ACCESS_TOKEN_COOKIE, getClearAccessTokenCookieOptions());
   res.json({ success: true });
 }

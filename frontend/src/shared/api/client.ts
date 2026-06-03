@@ -1,6 +1,10 @@
 import type { ApiError } from '../types/api';
 
-const baseUrl = import.meta.env.VITE_API_URL ?? '';
+/**
+ * Пустой baseUrl — запросы на тот же origin (Vercel proxy /api → Render).
+ * Иначе — прямой URL backend (нужны SameSite=None + credentials на Render).
+ */
+const baseUrl = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 
 export class ApiClientError extends Error {
   constructor(
@@ -17,7 +21,9 @@ export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const response = await fetch(`${baseUrl}${path}`, {
+  const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
+
+  const response = await fetch(url, {
     ...options,
     credentials: 'include',
     headers: {

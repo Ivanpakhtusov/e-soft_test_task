@@ -151,24 +151,34 @@ npm run db:seed
 1. **Add New Project** → импорт из GitHub.
 2. **Root Directory:** `frontend`
 3. **Framework Preset:** Vite
-4. **Environment variables:**
+4. **Environment variables** (рекомендуется — cookie через same-origin proxy):
 
 ```env
-VITE_API_URL=https://your-api.onrender.com
+VITE_API_URL=
 ```
 
-Без `/api` в конце — пути в клиенте уже начинаются с `/api/...`.
+`frontend/vercel.json` проксирует `/api/*` на Render — cookie остаётся на домене Vercel, без third-party ограничений.
 
-5. Deploy → скопируйте URL и пропишите его в `FRONTEND_URL` на Render (передеплой backend).
+5. Deploy → URL Vercel пропишите в `FRONTEND_URL` на Render (без `/` в конце) → redeploy backend.
+
+### Auth cookie (Vercel + Render)
+
+| Режим | `VITE_API_URL` | Cookie |
+|-------|----------------|--------|
+| **Рекомендуется** | пусто + Vercel proxy | first-party на Vercel |
+| Cross-origin | `https://api.onrender.com` | `Secure` + `SameSite=None` на Render |
+
+Backend в `NODE_ENV=production`: `httpOnly`, `secure: true`, `sameSite: 'none'`.  
+Локально: `sameSite: 'lax'`, `secure: false`.  
+Fetch: `credentials: 'include'` (`shared/api/client.ts`).
 
 ### Локально vs production
 
-| Переменная | Локально | Production |
-|------------|----------|------------|
+| Переменная | Локально | Production (Vercel) |
+|------------|----------|---------------------|
 | `FRONTEND_URL` | `http://localhost:5173` | URL Vercel |
-| `VITE_API_URL` | пусто (прокси Vite) | URL Render API |
-| `COOKIE_SECURE` | `false` | `true` |
-| `COOKIE_SAME_SITE` | `lax` | `none` (cross-origin) |
+| `VITE_API_URL` | пусто (прокси Vite) | пусто (прокси Vercel) |
+| Cookie | `lax` / `secure: false` | `none` / `secure: true` (на Render) |
 
 Подробнее: [ARCHITECTURE.md](./ARCHITECTURE.md), конфиг Vercel: [`frontend/vercel.json`](./frontend/vercel.json).
 
